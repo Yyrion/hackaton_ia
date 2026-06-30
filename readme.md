@@ -176,3 +176,18 @@ techcorp-ai-chat/
 **TechCorp compte sur vous pour finaliser ce projet. Explorez les fichiers laissés par l'équipe précédente, ils peuvent contenir des informations utiles !**
 
 ---
+
+## EXPLICATION RENDU
+
+### ÉQUIPE
+- Ewen RONDIN - Développeur Frontend
+- Clément Chouan - Développeur Backend
+- Jérémy Garçon - Déploiement Triton
+- Christian Moni-Mambou - Sécurité
+
+### Architecture des fichiers
+hackathon_ynov/
+ ./api/ --> API en contacte avec le LLM phi-3.5-financial
+ ./app-chatbot/ --> Application Front-End permettant l'interaction avec le chatbot
+ ./datasets/ --> Datasets corrigés
+ ./ollama_server/ --> Modelfile mis à jour
