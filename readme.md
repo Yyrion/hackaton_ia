@@ -186,8 +186,85 @@ techcorp-ai-chat/
 - Christian Moni-Mambou - Sécurité
 
 ### Architecture des fichiers
+
+```
 hackathon_ynov/
- ./api/ --> API en contacte avec le LLM phi-3.5-financial
- ./app-chatbot/ --> Application Front-End permettant l'interaction avec le chatbot
- ./datasets/ --> Datasets corrigés
- ./ollama_server/ --> Modelfile mis à jour
+├── api/              → API FastAPI (proxy vers Ollama)
+├── app-chatbot/      → Interface React (chat)
+├── datasets/         → Datasets corrigés
+├── ollama_server/    → Modelfile du modèle phi3-financial
+├── docker-compose.yml → Orchestration complète (Ollama + API + Front)
+└── .env.example      → Variables de ports et modèle
+```
+
+### Architecture de déploiement (Docker Compose)
+
+L'application est déployée en **4 services** orchestrés par `docker-compose.yml` :
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│  frontend   │────▶│     api     │────▶│   ollama    │
+│  (nginx)    │/api │  (FastAPI)  │     │ phi3-financial│
+│  :5173→80   │     │  :8002→8000 │     │  :11434     │
+└─────────────┘     └─────────────┘     └─────────────┘
+                           ▲
+                    ollama-init (one-shot)
+                    crée le modèle au 1er démarrage
+```
+
+| Service | Rôle | Port hôte (défaut) |
+|---------|------|-------------------|
+| `ollama` | Serveur d'inférence, exécute `phi3-financial` | `11434` |
+| `ollama-init` | Télécharge `phi3.5` et crée le modèle depuis le Modelfile | — (one-shot) |
+| `api` | Proxy REST + streaming SSE vers Ollama | `8002` |
+| `frontend` | Interface chat React servie par nginx | `5173` |
+
+Le front appelle l'API via le chemin `/api` (proxy nginx en prod, proxy Vite en dev). L'API contacte Ollama en interne sur le réseau Docker (`http://ollama:11434`).
+
+### Déploiement complet
+
+**Prérequis :** Docker et Docker Compose installés, au moins **8 Go de RAM** recommandés (téléchargement du modèle phi3.5 au premier lancement).
+
+**1. Configuration (optionnel)**
+
+```bash
+cp .env.example .env
+# Ajuster OLLAMA_PORT, API_PORT, FRONTEND_PORT si conflit de ports
+```
+
+**2. Lancer toute la stack**
+
+```bash
+docker compose up --build
+```
+
+Au premier démarrage, `ollama-init` construit le modèle `phi3-financial` depuis `ollama_server/Modelfile` (peut prendre plusieurs minutes selon la connexion).
+
+**3. Accéder à l'application**
+
+| URL | Description |
+|-----|-------------|
+| http://localhost:5173 | Interface chat (point d'entrée utilisateur) |
+| http://localhost:8002/docs | Documentation Swagger de l'API |
+| http://localhost:8002/health | État API + connexion Ollama |
+| http://localhost:11434 | API Ollama (debug / INFRA) |
+
+**4. Arrêter les services**
+
+```bash
+docker compose down
+```
+
+Pour supprimer aussi le volume Ollama (modèles téléchargés) :
+
+```bash
+docker compose down -v
+```
+
+### Développement local (sans Docker)
+
+| Composant | Commande | Port |
+|-----------|----------|------|
+| Ollama | `ollama serve` + `ollama create phi3-financial -f ollama_server/Modelfile` | `11434` |
+| API | `cd api && ./run.sh` | `8000` |
+| Front | `cd app-chatbot && npm run dev` | `5173` |
